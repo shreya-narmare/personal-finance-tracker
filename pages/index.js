@@ -1,42 +1,64 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/router";
 import { supabase } from "../lib/supabaseClient";
 
 export default function Home() {
+  const router = useRouter();
+
   const [transactions, setTransactions] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetchTransactions();
-  }, []);
+    let active = true;
 
-  async function fetchTransactions() {
-    setLoading(true);
+    async function checkUser() {
+      const {
+        data: { session },
+        error,
+      } = await supabase.auth.getSession();
 
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+      if (!active) return;
 
-    if (!user) {
-      setTransactions([]);
+      if (error || !session) {
+        await router.replace("/login");
+        return;
+      }
+
+      const { data, error: fetchError } = await supabase
+        .from("transactions")
+        .select("*")
+        .eq("user_id", session.user.id)
+        .order("date", { ascending: false });
+
+      if (!active) return;
+
+      if (fetchError) {
+        console.error("Error fetching transactions:", fetchError);
+        setTransactions([]);
+      } else {
+        setTransactions(data || []);
+      }
+
       setLoading(false);
+    }
+
+    checkUser();
+
+    return () => {
+      active = false;
+    };
+  }, [router]);
+
+  async function handleLogout() {
+    const { error } = await supabase.auth.signOut();
+
+    if (error) {
+      console.error("Logout error:", error);
       return;
     }
 
-    const { data, error } = await supabase
-      .from("transactions")
-      .select("*")
-      .eq("user_id", user.id)
-      .order("date", { ascending: false });
-
-    if (error) {
-      console.error("Error fetching transactions:", error);
-      setTransactions([]);
-    } else {
-      setTransactions(data || []);
-    }
-
-    setLoading(false);
+    await router.replace("/login");
   }
 
   // Calculate income
@@ -65,6 +87,10 @@ export default function Home() {
           <Link href="/add-transaction" style={styles.link}>
             Add Transaction
           </Link>
+
+          <button onClick={handleLogout} style={styles.logoutButton}>
+            Logout
+          </button>
         </div>
       </nav>
 
@@ -80,28 +106,22 @@ export default function Home() {
         ) : (
           <>
             <div style={styles.cards}>
-              {/* Income */}
               <div style={styles.card}>
                 <h3>Total Income</h3>
-
                 <p style={styles.income}>
                   ₹{totalIncome.toFixed(2)}
                 </p>
               </div>
 
-              {/* Expenses */}
               <div style={styles.card}>
                 <h3>Total Expenses</h3>
-
                 <p style={styles.expense}>
                   ₹{totalExpenses.toFixed(2)}
                 </p>
               </div>
 
-              {/* Balance */}
               <div style={styles.card}>
                 <h3>Current Balance</h3>
-
                 <p style={styles.balance}>
                   ₹{balance.toFixed(2)}
                 </p>
@@ -182,6 +202,8 @@ const styles = {
     display: "flex",
     justifyContent: "space-between",
     alignItems: "center",
+    flexWrap: "wrap",
+    gap: "12px",
     boxShadow: "0 2px 8px rgba(0,0,0,0.08)",
   },
 
@@ -193,6 +215,17 @@ const styles = {
     marginLeft: "25px",
     textDecoration: "none",
     color: "#333",
+    fontWeight: "bold",
+  },
+
+  logoutButton: {
+    marginLeft: "20px",
+    padding: "9px 15px",
+    border: "none",
+    borderRadius: "6px",
+    backgroundColor: "#dc2626",
+    color: "#ffffff",
+    cursor: "pointer",
     fontWeight: "bold",
   },
 
