@@ -8,6 +8,7 @@ export default function Home() {
 
   const [transactions, setTransactions] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [deletingId, setDeletingId] = useState(null);
 
   useEffect(() => {
     let active = true;
@@ -50,6 +51,33 @@ export default function Home() {
     };
   }, [router]);
 
+  async function handleDelete(id) {
+    const confirmed = window.confirm(
+      "Are you sure you want to delete this transaction?"
+    );
+
+    if (!confirmed) return;
+
+    setDeletingId(id);
+
+    const { error } = await supabase
+      .from("transactions")
+      .delete()
+      .eq("id", id);
+
+    if (error) {
+      alert("Unable to delete transaction: " + error.message);
+      setDeletingId(null);
+      return;
+    }
+
+    setTransactions((previous) =>
+      previous.filter((transaction) => transaction.id !== id)
+    );
+
+    setDeletingId(null);
+  }
+
   async function handleLogout() {
     const { error } = await supabase.auth.signOut();
 
@@ -61,17 +89,14 @@ export default function Home() {
     await router.replace("/login");
   }
 
-  // Calculate income
   const totalIncome = transactions
     .filter((t) => Number(t.amount) < 0)
     .reduce((sum, t) => sum + Math.abs(Number(t.amount)), 0);
 
-  // Calculate expenses
   const totalExpenses = transactions
     .filter((t) => Number(t.amount) > 0)
     .reduce((sum, t) => sum + Number(t.amount), 0);
 
-  // Calculate balance
   const balance = totalIncome - totalExpenses;
 
   return (
@@ -79,13 +104,17 @@ export default function Home() {
       <nav style={styles.navbar}>
         <h2 style={styles.logo}>💰 Finance Tracker</h2>
 
-        <div>
+        <div style={styles.navLinks}>
           <Link href="/dashboard" style={styles.link}>
             Dashboard
           </Link>
 
           <Link href="/add-transaction" style={styles.link}>
             Add Transaction
+          </Link>
+
+          <Link href="/saving-goals" style={styles.link}>
+            Savings Goals
           </Link>
 
           <button onClick={handleLogout} style={styles.logoutButton}>
@@ -108,23 +137,17 @@ export default function Home() {
             <div style={styles.cards}>
               <div style={styles.card}>
                 <h3>Total Income</h3>
-                <p style={styles.income}>
-                  ₹{totalIncome.toFixed(2)}
-                </p>
+                <p style={styles.income}>₹{totalIncome.toFixed(2)}</p>
               </div>
 
               <div style={styles.card}>
                 <h3>Total Expenses</h3>
-                <p style={styles.expense}>
-                  ₹{totalExpenses.toFixed(2)}
-                </p>
+                <p style={styles.expense}>₹{totalExpenses.toFixed(2)}</p>
               </div>
 
               <div style={styles.card}>
                 <h3>Current Balance</h3>
-                <p style={styles.balance}>
-                  ₹{balance.toFixed(2)}
-                </p>
+                <p style={styles.balance}>₹{balance.toFixed(2)}</p>
               </div>
             </div>
 
@@ -140,15 +163,14 @@ export default function Home() {
                       <th style={styles.th}>Date</th>
                       <th style={styles.th}>Merchant</th>
                       <th style={styles.th}>Amount</th>
+                      <th style={styles.th}>Action</th>
                     </tr>
                   </thead>
 
                   <tbody>
                     {transactions.slice(0, 5).map((transaction) => (
                       <tr key={transaction.id}>
-                        <td style={styles.td}>
-                          {transaction.date}
-                        </td>
+                        <td style={styles.td}>{transaction.date}</td>
 
                         <td style={styles.td}>
                           {transaction.merchant || "Unknown"}
@@ -164,11 +186,19 @@ export default function Home() {
                                 : "#16a34a",
                           }}
                         >
-                          {Number(transaction.amount) > 0
-                            ? `₹${Number(transaction.amount).toFixed(2)}`
-                            : `₹${Math.abs(
-                                Number(transaction.amount)
-                              ).toFixed(2)}`}
+                          ₹{Math.abs(Number(transaction.amount)).toFixed(2)}
+                        </td>
+
+                        <td style={styles.td}>
+                          <button
+                            style={styles.deleteButton}
+                            onClick={() => handleDelete(transaction.id)}
+                            disabled={deletingId === transaction.id}
+                          >
+                            {deletingId === transaction.id
+                              ? "Deleting..."
+                              : "Delete"}
+                          </button>
                         </td>
                       </tr>
                     ))}
@@ -207,19 +237,22 @@ const styles = {
     boxShadow: "0 2px 8px rgba(0,0,0,0.08)",
   },
 
-  logo: {
-    margin: 0,
+  logo: { margin: 0 },
+
+  navLinks: {
+    display: "flex",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: "15px",
   },
 
   link: {
-    marginLeft: "25px",
     textDecoration: "none",
     color: "#333",
     fontWeight: "bold",
   },
 
   logoutButton: {
-    marginLeft: "20px",
     padding: "9px 15px",
     border: "none",
     borderRadius: "6px",
@@ -229,13 +262,9 @@ const styles = {
     fontWeight: "bold",
   },
 
-  main: {
-    padding: "40px",
-  },
+  main: { padding: "40px" },
 
-  subtitle: {
-    color: "#666",
-  },
+  subtitle: { color: "#666" },
 
   cards: {
     display: "flex",
@@ -294,6 +323,15 @@ const styles = {
   td: {
     padding: "12px",
     borderBottom: "1px solid #eee",
+  },
+
+  deleteButton: {
+    padding: "7px 12px",
+    backgroundColor: "#dc2626",
+    color: "#fff",
+    border: "none",
+    borderRadius: "6px",
+    cursor: "pointer",
   },
 
   button: {
