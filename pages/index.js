@@ -60,10 +60,15 @@ export default function Home() {
 
     setDeletingId(id);
 
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
     const { error } = await supabase
       .from("transactions")
       .delete()
-      .eq("id", id);
+      .eq("id", id)
+      .eq("user_id", user?.id);
 
     if (error) {
       alert("Unable to delete transaction: " + error.message);
@@ -89,20 +94,165 @@ export default function Home() {
     await router.replace("/login");
   }
 
+  // TOTAL INCOME: Positive amounts
   const totalIncome = transactions
-    .filter((t) => Number(t.amount) < 0)
-    .reduce((sum, t) => sum + Math.abs(Number(t.amount)), 0);
-
-  const totalExpenses = transactions
     .filter((t) => Number(t.amount) > 0)
     .reduce((sum, t) => sum + Number(t.amount), 0);
 
+  // TOTAL EXPENSES: Negative amounts
+  const totalExpenses = transactions
+    .filter((t) => Number(t.amount) < 0)
+    .reduce((sum, t) => sum + Math.abs(Number(t.amount)), 0);
+
+  // CURRENT BALANCE
   const balance = totalIncome - totalExpenses;
+
+  const styles = {
+    container: {
+      minHeight: "100vh",
+      background: "#f7f6fc",
+      fontFamily: "Arial, sans-serif",
+      color: "#29243b",
+    },
+    navbar: {
+      background: "#ffffff",
+      padding: "18px 5%",
+      display: "flex",
+      justifyContent: "space-between",
+      alignItems: "center",
+      flexWrap: "wrap",
+      gap: "16px",
+      boxShadow: "0 3px 18px rgba(50,35,90,0.06)",
+    },
+    logo: {
+      margin: 0,
+      fontSize: "23px",
+      color: "#6844b5",
+      fontWeight: "800",
+    },
+    navLinks: {
+      display: "flex",
+      alignItems: "center",
+      flexWrap: "wrap",
+      gap: "22px",
+    },
+    link: {
+      color: "#625b73",
+      textDecoration: "none",
+      fontSize: "14px",
+      fontWeight: "600",
+    },
+    logoutButton: {
+      background: "#f1edfa",
+      color: "#6844b5",
+      border: "none",
+      padding: "10px 19px",
+      borderRadius: "10px",
+      cursor: "pointer",
+      fontWeight: "700",
+    },
+    main: {
+      maxWidth: "1200px",
+      margin: "auto",
+      padding: "40px 5%",
+    },
+    heading: {
+      fontSize: "30px",
+      margin: "0 0 10px",
+      color: "#302747",
+    },
+    subtitle: {
+      color: "#888198",
+      marginBottom: "30px",
+      fontSize: "15px",
+    },
+    cards: {
+      display: "grid",
+      gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+      gap: "22px",
+      marginTop: "28px",
+    },
+    card: {
+      background: "#ffffff",
+      padding: "26px",
+      borderRadius: "18px",
+      boxShadow: "0 5px 22px rgba(60,40,100,0.06)",
+      border: "1px solid #eeeaf6",
+    },
+    cardLabel: {
+      color: "#888198",
+      fontSize: "14px",
+      margin: "0 0 15px",
+      fontWeight: "600",
+    },
+    amount: {
+      fontSize: "27px",
+      fontWeight: "800",
+      margin: 0,
+    },
+    section: {
+      background: "#ffffff",
+      marginTop: "32px",
+      padding: "28px",
+      borderRadius: "18px",
+      boxShadow: "0 5px 22px rgba(60,40,100,0.06)",
+      border: "1px solid #eeeaf6",
+      overflowX: "auto",
+    },
+    sectionTitle: {
+      fontSize: "20px",
+      margin: "0 0 20px",
+      color: "#302747",
+    },
+    table: {
+      width: "100%",
+      borderCollapse: "collapse",
+      minWidth: "550px",
+    },
+    th: {
+      textAlign: "left",
+      padding: "14px 12px",
+      background: "#f8f6fc",
+      color: "#777087",
+      fontSize: "13px",
+      borderBottom: "1px solid #eeeaf6",
+    },
+    td: {
+      padding: "15px 12px",
+      borderBottom: "1px solid #f0edf5",
+      fontSize: "14px",
+    },
+    deleteButton: {
+      background: "#fff0f1",
+      color: "#d64b61",
+      border: "none",
+      padding: "8px 13px",
+      borderRadius: "8px",
+      cursor: "pointer",
+      fontWeight: "600",
+    },
+    addButton: {
+      display: "inline-block",
+      marginTop: "25px",
+      background: "#7048bd",
+      color: "#ffffff",
+      padding: "13px 23px",
+      borderRadius: "11px",
+      textDecoration: "none",
+      fontWeight: "700",
+      boxShadow: "0 5px 14px rgba(112,72,189,0.2)",
+    },
+    empty: {
+      color: "#898397",
+      padding: "20px 0",
+      textAlign: "center",
+    },
+  };
 
   return (
     <div style={styles.container}>
       <nav style={styles.navbar}>
-        <h2 style={styles.logo}>💰 Finance Tracker</h2>
+        <h2 style={styles.logo}>✦ Finance Tracker</h2>
 
         <div style={styles.navLinks}>
           <Link href="/dashboard" style={styles.link}>
@@ -124,10 +274,12 @@ export default function Home() {
       </nav>
 
       <main style={styles.main}>
-        <h1>Personal Finance Dashboard</h1>
+        <h1 style={styles.heading}>
+          Personal Finance Overview
+        </h1>
 
         <p style={styles.subtitle}>
-          Track your income, expenses and spending easily.
+          Welcome back! Here's an overview of your finances.
         </p>
 
         {loading ? (
@@ -136,26 +288,36 @@ export default function Home() {
           <>
             <div style={styles.cards}>
               <div style={styles.card}>
-                <h3>Total Income</h3>
-                <p style={styles.income}>₹{totalIncome.toFixed(2)}</p>
+                <p style={styles.cardLabel}>Total Income</p>
+                <p style={{ ...styles.amount, color: "#239b75" }}>
+                  ₹{totalIncome.toFixed(2)}
+                </p>
               </div>
 
               <div style={styles.card}>
-                <h3>Total Expenses</h3>
-                <p style={styles.expense}>₹{totalExpenses.toFixed(2)}</p>
+                <p style={styles.cardLabel}>Total Expenses</p>
+                <p style={{ ...styles.amount, color: "#df6377" }}>
+                  ₹{totalExpenses.toFixed(2)}
+                </p>
               </div>
 
               <div style={styles.card}>
-                <h3>Current Balance</h3>
-                <p style={styles.balance}>₹{balance.toFixed(2)}</p>
+                <p style={styles.cardLabel}>Current Balance</p>
+                <p style={{ ...styles.amount, color: "#7048bd" }}>
+                  ₹{balance.toFixed(2)}
+                </p>
               </div>
             </div>
 
-            <div style={styles.section}>
-              <h2>Recent Transactions</h2>
+            <section style={styles.section}>
+              <h2 style={styles.sectionTitle}>
+                Recent Transactions
+              </h2>
 
               {transactions.length === 0 ? (
-                <p>No transactions added yet.</p>
+                <p style={styles.empty}>
+                  No transactions added yet.
+                </p>
               ) : (
                 <table style={styles.table}>
                   <thead>
@@ -170,7 +332,9 @@ export default function Home() {
                   <tbody>
                     {transactions.slice(0, 5).map((transaction) => (
                       <tr key={transaction.id}>
-                        <td style={styles.td}>{transaction.date}</td>
+                        <td style={styles.td}>
+                          {transaction.date}
+                        </td>
 
                         <td style={styles.td}>
                           {transaction.merchant || "Unknown"}
@@ -179,11 +343,11 @@ export default function Home() {
                         <td
                           style={{
                             ...styles.td,
-                            fontWeight: "bold",
+                            fontWeight: "700",
                             color:
                               Number(transaction.amount) > 0
-                                ? "#dc2626"
-                                : "#16a34a",
+                                ? "#239b75"
+                                : "#df6377",
                           }}
                         >
                           ₹{Math.abs(Number(transaction.amount)).toFixed(2)}
@@ -205,12 +369,10 @@ export default function Home() {
                   </tbody>
                 </table>
               )}
-            </div>
+            </section>
 
-            <Link href="/add-transaction">
-              <button style={styles.button}>
-                + Add Transaction
-              </button>
+            <Link href="/add-transaction" style={styles.addButton}>
+              + Add Transaction
             </Link>
           </>
         )}
@@ -218,129 +380,3 @@ export default function Home() {
     </div>
   );
 }
-
-const styles = {
-  container: {
-    minHeight: "100vh",
-    backgroundColor: "#f5f7fb",
-    fontFamily: "Arial, sans-serif",
-  },
-
-  navbar: {
-    backgroundColor: "#ffffff",
-    padding: "18px 40px",
-    display: "flex",
-    justifyContent: "space-between",
-    alignItems: "center",
-    flexWrap: "wrap",
-    gap: "12px",
-    boxShadow: "0 2px 8px rgba(0,0,0,0.08)",
-  },
-
-  logo: { margin: 0 },
-
-  navLinks: {
-    display: "flex",
-    alignItems: "center",
-    flexWrap: "wrap",
-    gap: "15px",
-  },
-
-  link: {
-    textDecoration: "none",
-    color: "#333",
-    fontWeight: "bold",
-  },
-
-  logoutButton: {
-    padding: "9px 15px",
-    border: "none",
-    borderRadius: "6px",
-    backgroundColor: "#dc2626",
-    color: "#ffffff",
-    cursor: "pointer",
-    fontWeight: "bold",
-  },
-
-  main: { padding: "40px" },
-
-  subtitle: { color: "#666" },
-
-  cards: {
-    display: "flex",
-    gap: "20px",
-    marginTop: "30px",
-    flexWrap: "wrap",
-  },
-
-  card: {
-    backgroundColor: "#ffffff",
-    padding: "25px",
-    borderRadius: "12px",
-    width: "250px",
-    boxShadow: "0 3px 12px rgba(0,0,0,0.08)",
-  },
-
-  income: {
-    fontSize: "28px",
-    fontWeight: "bold",
-    color: "#16a34a",
-  },
-
-  expense: {
-    fontSize: "28px",
-    fontWeight: "bold",
-    color: "#dc2626",
-  },
-
-  balance: {
-    fontSize: "28px",
-    fontWeight: "bold",
-    color: "#2563eb",
-  },
-
-  section: {
-    backgroundColor: "#ffffff",
-    marginTop: "30px",
-    padding: "25px",
-    borderRadius: "12px",
-    boxShadow: "0 3px 12px rgba(0,0,0,0.08)",
-    overflowX: "auto",
-  },
-
-  table: {
-    width: "100%",
-    borderCollapse: "collapse",
-    marginTop: "15px",
-  },
-
-  th: {
-    textAlign: "left",
-    padding: "12px",
-    borderBottom: "2px solid #ddd",
-  },
-
-  td: {
-    padding: "12px",
-    borderBottom: "1px solid #eee",
-  },
-
-  deleteButton: {
-    padding: "7px 12px",
-    backgroundColor: "#dc2626",
-    color: "#fff",
-    border: "none",
-    borderRadius: "6px",
-    cursor: "pointer",
-  },
-
-  button: {
-    marginTop: "25px",
-    padding: "12px 20px",
-    border: "none",
-    borderRadius: "8px",
-    cursor: "pointer",
-    fontSize: "16px",
-    fontWeight: "bold",
-  },
-};
